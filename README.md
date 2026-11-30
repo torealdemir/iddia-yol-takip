@@ -10,7 +10,7 @@ Birkaç ortağın her gün ortak para koyup bir "yol" açtığı, yolların sonu
   - **Kaybetti**: yol kapanır, bakiye 0 olur.
   - **Çek**: istenen tutar çekilir.
 - Bir dönem 30 gündür (31 yapılabilir). Bakiye 500 TL'ye ulaşınca 50 TL oyunda bırakılıp kalanı çekmek önerilir. Tutar değiştirilebilir.
-- **Kasayı böl**: son açılan yol ve kaybeden yollar hariç, aktif yolların toplam bakiyesi eşit paylara bölünür. Kuruş farkı ilk yollara gider. Önizleme çıkar, elle tetiklenir ve geri alınabilir.
+- **Kasayı böl**: 13. yol ve kaybeden yollar hariç, aktif yolların (son açılan dahil) toplam bakiyesi eşit paylara bölünür. Kuruş farkı ilk yollara gider. Önizleme çıkar, elle tetiklenir ve geri alınabilir.
 - Yanlış girişler **Son işlemi sil**, **Yolu sil** ve **Geri al** ile düzeltilir.
 - **WhatsApp özeti**: `4.Gün 877 - 127` biçiminde satırlar, kapanan yollar üstü çizili, altında yatırılan / çekilen / oyunda / net toplamları.
 - Açık ve koyu tema, çevrimdışı çalışma, telefona eklenebilir (ana ekran).
@@ -96,3 +96,7 @@ Veri modeli değişirse `migrate()` eski veriyi yeni alanlara taşımalıdır. G
 - `manifest.webmanifest`: PWA tanımı
 - `sw.js`: ağ öncelikli önbellek (service worker)
 - `icons/`: uygulama simgeleri
+
+## Günlük kâr/zarar
+
+Her gün için kâr/zarar yol geçmişinden hesaplanır: kazanç = yeni bakiye - önceki bakiye, kayıp = kaybedilen bakiye. Çekim ve kasa bölme net'i değiştirmez, sayılmaz. Bugünün tutarı ana ekrandaki net kartında ve WhatsApp özetinde, bütün günlerin kaydı **Özet > Günlük kâr/zarar** altında görünür. Ayrı veri tutulmaz, bu yüzden geçmiş günler de görünür, bulutla eşitlenir ve "Son işlemi sil" / "Geri al" ile tutarlı kalır.

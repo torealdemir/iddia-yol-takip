@@ -273,6 +273,18 @@ function stats(cs){
   inv = r2(inv); wd = r2(wd); play = r2(play);
   return {inv, wd, play, net: r2(wd + play - inv), per};
 }
+/* gunluk kar/zarar: kayit yol gecmisinden (log) turetilir; kazanc = yeni - eski bakiye, kayip = -bakiye. Cekim ve bolme net'i degistirmez. */
+function dailyPL(cs){
+  const m = {};
+  cs.forEach(c => c.paths.forEach(p => p.log.forEach(e => {
+    const d = e.type === "win" ? e.to - e.from : e.type === "loss" ? -e.from : null;
+    if (d === null) return;
+    const r = m[e.t] || (m[e.t] = {t: e.t, pl: 0, w: 0, l: 0});
+    r.pl += d; if (e.type === "win") r.w++; else r.l++;
+  })));
+  return Object.values(m).map(r => (r.pl = r2(r.pl), r)).sort((a, b) => b.t < a.t ? -1 : 1);
+}
+const todayPL = () => { const r = dailyPL(S.cycles).find(x => x.t === todayStr()); return r ? r.pl : 0; };
 function dayNo(c){
   const d = Math.floor((pd(todayStr()) - pd(c.start)) / 86400000) + 1;
   return Math.max(1, Math.min(d, c.length));
@@ -487,7 +499,7 @@ function waText(){
     const line = p.n + ".Gün " + plain(a) + " - " + (b === null ? "?" : plain(b));
     t += (p.status === "active" ? line : "~" + line + "~") + "\n";
   });
-  t += "\nYatırılan: " + money(st.inv) + "\nÇekilen: " + money(st.wd) + "\nOyunda: " + money(st.play) + "\nNet: " + signed(st.net);
+  t += "\nYatırılan: " + money(st.inv) + "\nÇekilen: " + money(st.wd) + "\nOyunda: " + money(st.play) + "\nNet: " + signed(st.net) + "\nBugün: " + signed(todayPL());
   return t;
 }
 function openWa(){
@@ -532,20 +544,21 @@ function delLast(id){
 }
 
 /* kasa bolme */
+const SPLIT_SKIP = 13; /* 13. yol bolmeye girmez, kendi basina devam eder */
 function splitPlan(){
   const c = cur();
   const last = c.paths.reduce((m, x) => (!m || x.n > m.n) ? x : m, null);
-  const part = c.paths.filter(p => p.status === "active" && p !== last).sort((a, b) => a.n - b.n);
+  const part = c.paths.filter(p => p.status === "active" && p.n !== SPLIT_SKIP).sort((a, b) => a.n - b.n);
   const k = part.length, cents = Math.round(part.reduce((a, p) => a + p.balance, 0) * 100);
   const base = k ? Math.floor(cents / k) : 0, rem = k ? cents - base * k : 0;
   return {c, last, part, k, total: cents / 100, base, rem, newBal: i => (base + (i < rem ? 1 : 0)) / 100};
 }
 function openSplit(){
   const pl = splitPlan();
-  if (pl.k < 2) { toast("Bölmek için son yol dışında en az 2 aktif yol gerekir."); return; }
+  if (pl.k < 2) { toast("Bölmek için Yol 13 dışında en az 2 aktif yol gerekir."); return; }
   const rows = pl.part.map((p, i) => '<div><span>Yol ' + p.n + '</span><span>' + money(p.balance) + ' → <b>' + money(pl.newBal(i)) + '</b></span></div>').join("");
   showSheet('<h2>Kasayı böl</h2>' +
-    '<div class="mute small">Son açılan yol (Yol ' + pl.last.n + ', ' + money(pl.last.balance) + ') ve kapanan yollar bölmeye girmez.' + (pl.last.log.length ? ' Son yola sonuç girilmiş, yine de hariç tutulur.' : '') + '</div>' +
+    '<div class="mute small">Aktif yolların hepsi (son açılan dahil) eşit paylaşır. Kapanan yollar ve Yol 13 bölmeye girmez.</div>' +
     '<div class="stakeline"><span class="mute">' + pl.k + ' yolun toplamı</span><b>' + money(pl.total) + '</b></div>' +
     '<div class="stakeline" style="border-top:0;margin-top:2px;padding-top:0"><span class="mute">Her yola' + (pl.rem ? ' (yaklaşık)' : '') + '</span><b>' + money(pl.base / 100) + '</b></div>' +
     '<div class="log" style="margin-top:10px">' + rows + '</div>' +
@@ -553,7 +566,7 @@ function openSplit(){
 }
 function doSplit(){
   const pl = splitPlan();
-  if (pl.k < 2) { closeSheet(); toast("Bölmek için son yol dışında en az 2 aktif yol gerekir."); return; }
+  if (pl.k < 2) { closeSheet(); toast("Bölmek için Yol 13 dışında en az 2 aktif yol gerekir."); return; }
   const sid = String(Date.now()), c = pl.c;
   const val = {};
   pl.part.forEach(p => { for (const j in p.own) val[j] = (val[j] || 0) + p.balance * p.own[j]; });
@@ -628,6 +641,7 @@ function render(){
   let h = '<div class="top"><div><h1>Yol Takip</h1><span id="cs" class="cs off"></span></div><div class="acts"><button class="pill" data-a="wa">WhatsApp</button>' + (ed ? '<button class="pill" data-a="settings">Ayarlar</button>' : '<button class="pill" data-a="unlock">Düzenle</button>') + '</div></div>';
   h += '<div class="sign' + (st.net < 0 ? " neg" : "") + '"><div class="sline"><span>Dönem ' + S.cycles.length + ' · gün ' + dayNo(c) + '/' + c.length + '</span><span>' + c.paths.length + '/' + c.length + ' yol</span></div>' +
     '<div class="big">' + signed(st.net) + '</div>' +
+    '<div class="sline" style="margin-top:4px"><span>Bugün kâr/zarar</span><b>' + signed(todayPL()) + '</b></div>' +
     '<div class="stats"><div><span>Yatırılan</span><b>' + money(st.inv) + '</b></div><div><span>Çekilen</span><b>' + money(st.wd) + '</b></div><div><span>Oyunda</span><b>' + money(st.play) + '</b></div></div></div>';
   if (ed && undo.length) h += '<button class="undobar" data-a="undo">Son işlemi geri al</button>';
   if (tab === "aktif") {
@@ -647,6 +661,10 @@ function render(){
         '<div class="small mute">Yatırdı ' + money(q.inv) + ' · Çekim payı ' + money(q.wd) + ' · Oyunda ' + money(q.play) + '</div></div>' +
         '<b class="' + (q.net >= 0 ? "pos" : "neg") + '">' + signed(q.net) + '</b></div>';
     }).join("") + (st.inv ? "" : '<div class="empty">Henüz yol açılmadı.</div>') + '</div></div>';
+    const dl = dailyPL(S.cycles);
+    h += '<div class="card"><b>Günlük kâr/zarar</b><div style="margin-top:4px">' + (dl.length ? dl.map(r =>
+      '<div class="pr"><div class="grow"><b>' + fmtD(r.t) + (r.t === todayStr() ? " (bugün)" : "") + '</b><div class="small mute">' + r.w + ' kazanç · ' + r.l + ' kayıp</div></div>' +
+      '<b class="' + (r.pl >= 0 ? "pos" : "neg") + '">' + signed(r.pl) + '</b></div>').join("") : '<div class="empty">Henüz sonuç girilmedi.</div>') + '</div></div>';
     if (S.cycles.length > 1) h += '<div class="card"><b>Tüm dönemler</b><div style="margin-top:6px">' +
       line("Yatırılan", money(all.inv)) + line("Çekilen", money(all.wd)) + line("Oyunda", money(all.play)) + line("Net", signed(all.net), all.net >= 0 ? "pos" : "neg") + '</div></div>';
     h += '<button class="btn" style="width:100%;margin-bottom:8px" data-a="wa">WhatsApp özeti</button><button class="btn ghost" style="width:100%;margin-bottom:12px" data-a="copysum">Kişi bazında özeti kopyala</button>';
