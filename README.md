@@ -100,4 +100,4 @@ Veri modeli değişirse `migrate()` eski veriyi yeni alanlara taşımalıdır. G
 
 ## Günlük kâr/zarar
 
-Her gün için kâr/zarar yol geçmişinden hesaplanır: kazanç = yeni bakiye - önceki bakiye, kayıp = kaybedilen bakiye. Çekim ve kasa bölme net'i değiştirmez, sayılmaz. Bugünün tutarı ana ekrandaki net kartında ve WhatsApp özetinde, bütün günlerin kaydı **Özet > Günlük kâr/zarar** altında görünür. Ayrı veri tutulmaz, bu yüzden geçmiş günler de görünür, bulutla eşitlenir ve "Son işlemi sil" / "Geri al" ile tutarlı kalır.
+Her gün için kâr/zarar yol geçmişinden hesaplanır: kazanç = yeni bakiye - önceki bakiye, kayıp = kaybedilen bakiye. Çekim ve kasa bölme net'i değiştirmez, sayılmaz. Bugünün tutarı ana ekrandaki net kartında ve WhatsApp özetinde, 30 Kasım 2026 ve sonrasındaki günlerin kaydı **Özet > Günlük kâr/zarar** altında görünür. Ayrı veri tutulmaz, bu yüzden geçmiş günler de görünür, bulutla eşitlenir ve "Son işlemi sil" / "Geri al" ile tutarlı kalır.

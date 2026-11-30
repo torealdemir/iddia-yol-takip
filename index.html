@@ -174,6 +174,7 @@ function fresh(){
 }
 function migrate(){
   if (!S.partners || !S.partners.length) S.partners = [{id:1, name:"Ben", amt:25, on:true}, {id:2, name:"Arkadaş 1", amt:25, on:true}, {id:3, name:"Arkadaş 2", amt:25, on:true}];
+  if (!S.plFrom) S.plFrom = "2026-11-30"; /* gunluk kar/zarar bu tarihten itibaren takip edilir */
   if (S.lock && !(S.lock.salt && S.lock.hash)) delete S.lock;
   S.cycles.forEach(c => {
     if (!c.splits) c.splits = {};
@@ -277,6 +278,7 @@ function stats(cs){
 function dailyPL(cs){
   const m = {};
   cs.forEach(c => c.paths.forEach(p => p.log.forEach(e => {
+    if (e.t < S.plFrom) return;
     const d = e.type === "win" ? e.to - e.from : e.type === "loss" ? -e.from : null;
     if (d === null) return;
     const r = m[e.t] || (m[e.t] = {t: e.t, pl: 0, w: 0, l: 0});
@@ -695,7 +697,7 @@ function render(){
         '<b class="' + (q.net >= 0 ? "pos" : "neg") + '">' + signed(q.net) + '</b></div>';
     }).join("") + (st.inv ? "" : '<div class="empty">Henüz yol açılmadı.</div>') + '</div></div>';
     const dl = dailyPL(S.cycles);
-    h += '<div class="card"><b>Günlük kâr/zarar</b><div style="margin-top:4px">' + (dl.length ? dl.map(r =>
+    h += '<div class="card"><b>Günlük kâr/zarar</b><div class="small mute">' + fmtD(S.plFrom) + ' tarihinden itibaren</div><div style="margin-top:4px">' + (dl.length ? dl.map(r =>
       '<div class="pr"><div class="grow"><b>' + fmtD(r.t) + (r.t === todayStr() ? " (bugün)" : "") + '</b><div class="small mute">' + r.w + ' kazanç · ' + r.l + ' kayıp</div></div>' +
       '<b class="' + (r.pl >= 0 ? "pos" : "neg") + '">' + signed(r.pl) + '</b></div>').join("") : '<div class="empty">Henüz sonuç girilmedi.</div>') + '</div></div>';
     if (S.cycles.length > 1) h += '<div class="card"><b>Tüm dönemler</b><div style="margin-top:6px">' +
