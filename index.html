@@ -191,7 +191,7 @@ let S;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch(e) { S = null; }
 if (!S || !S.cycles || !S.cycles.length) S = fresh();
 migrate();
-let undo = [], tab = "aktif", toastTimer = null, winPath = null, cashPath = null;
+let undo = [], tab = "aktif", toastTimer = null, winPath = null, cashPath = null, oddsPath = null;
 
 const cur = () => S.cycles[S.cycles.length - 1];
 
@@ -238,7 +238,7 @@ async function setPassword(){
   } catch(e) { setSp("Bu tarayıcıda şifre ayarlanamadı. Siteyi https adresinden aç."); }
 }
 function removePassword(){ delete S.lock; undo = []; save(); render(); openSettings(); setSp("Şifre kaldırıldı. Düzenleme herkese açık."); }
-const EDITS = new Set(["open","openbox","split","splitok","dellast","delpath","confirmdel","win","lose","cash","cashall","savecash","savewin","undo","settings","savesettings","addpartner","import","cyclebox","newcycle","cnew","cjoin","cleave","setpw","rmpw"]);
+const EDITS = new Set(["open","openbox","split","splitok","dellast","delpath","confirmdel","win","lose","cash","cashall","savecash","savewin","undo","settings","savesettings","addpartner","import","cyclebox","newcycle","odds","saveodds","clearodds","cnew","cjoin","cleave","setpw","rmpw"]);
 const activePartners = () => S.partners.filter(x => x.on);
 const dailyStake = () => r2(activePartners().reduce((a, x) => a + x.amt, 0));
 
@@ -307,7 +307,7 @@ function openPath(){
 }
 function lose(id){
   const p = cur().paths.find(x => x.id === id); if (!p) return;
-  mutate(() => { p.log.push({t: todayStr(), type: "loss", from: p.balance}); p.balance = 0; p.status = "lost"; }, "Yol " + p.n + " kapandı.");
+  mutate(() => { p.log.push({t: todayStr(), type: "loss", from: p.balance}); p.balance = 0; p.status = "lost"; delete p.pending; }, "Yol " + p.n + " kapandı.");
 }
 function applyWithdraw(p, w){
   p.withdrawn = r2(p.withdrawn + w);
@@ -334,6 +334,7 @@ function openWin(id){
   wo.addEventListener("input", () => { const o = num(wo.value); if (o > 0) wb.value = fmtIn(winPath.balance * o); upd(); });
   wb.addEventListener("input", () => { const b = num(wb.value); if (b > 0) wo.value = fmtIn(b / winPath.balance); upd(); });
   ww.addEventListener("input", winPrev);
+  if (winPath.pending) { wo.value = fmtIn(winPath.pending.odds); wo.dispatchEvent(new Event("input")); }
   setTimeout(() => wo.focus(), 50);
 }
 function winPrev(){
@@ -353,10 +354,41 @@ function saveWin(){
   let msg = "Yol " + p.n + ": " + money(nb);
   mutate(() => {
     p.log.push({t: todayStr(), type: "win", from: p.balance, to: nb});
+    delete p.pending;
     p.balance = nb;
     if (w > 0) { applyWithdraw(p, w); msg = "Yol " + p.n + ": " + money(w) + " çekildi, " + money(p.balance) + " oyunda."; }
   });
   closeSheet(); toast(msg, true);
+}
+
+/* oran girisi: mac oynaninca oran girilir, yol beklemeye gecer; sonra Kazandi / Kaybetti */
+function openOdds(id){
+  oddsPath = cur().paths.find(x => x.id === id); if (!oddsPath) return;
+  const pd0 = oddsPath.pending;
+  showSheet('<h2>Yol ' + oddsPath.n + ' · oran gir</h2><div class="mute small">Şu anki bakiye: ' + money(oddsPath.balance) + '. Maç oynandı, sonuç bekleniyor.</div>' +
+    '<label for="od1">Oran</label><input id="od1" type="text" inputmode="decimal" placeholder="1,85" value="' + (pd0 ? fmtIn(pd0.odds) : "") + '">' +
+    '<div class="prev" id="op">Oranı gir.</div>' +
+    '<div class="two" style="margin-top:12px"><button class="btn ghost" data-a="close">Vazgeç</button><button class="btn" data-a="saveodds">Beklemeye al</button></div>' +
+    (pd0 ? '<button class="btn ghost" style="width:100%;margin-top:8px" data-a="clearodds" data-id="' + oddsPath.id + '">Beklemeyi kaldır</button>' : ""));
+  const i = document.getElementById("od1");
+  i.addEventListener("input", oddsPrev); oddsPrev();
+  setTimeout(() => i.focus(), 50);
+}
+function oddsPrev(){
+  const o = num(document.getElementById("od1").value), el = document.getElementById("op");
+  if (!(o > 1)) { el.textContent = "Oran 1’den büyük olmalı."; return false; }
+  el.innerHTML = "Kazanırsa <b>" + money(r2(oddsPath.balance * o)) + "</b> (" + signed(r2(oddsPath.balance * o - oddsPath.balance)) + ").";
+  return true;
+}
+function saveOdds(){
+  const p = oddsPath; if (!p || !oddsPrev()) return;
+  const o = num(document.getElementById("od1").value);
+  mutate(() => { p.pending = {odds: o, t: todayStr()}; });
+  closeSheet(); toast("Yol " + p.n + " beklemede: oran " + fmtIn(o) + ".", true);
+}
+function clearOdds(id){
+  const p = cur().paths.find(x => x.id === id); if (!p) return;
+  closeSheet(); mutate(() => { delete p.pending; }, "Yol " + p.n + ": bekleme kaldırıldı.");
 }
 
 /* manual withdraw sheet */
@@ -393,7 +425,7 @@ function startCycle(){
 
 /* sheet */
 function showSheet(html){ const s = document.getElementById("sheet"); s.innerHTML = '<div class="sh">' + html + '</div>'; s.classList.add("show"); }
-function closeSheet(){ document.getElementById("sheet").classList.remove("show"); winPath = null; cashPath = null; }
+function closeSheet(){ document.getElementById("sheet").classList.remove("show"); winPath = null; cashPath = null; oddsPath = null; }
 function openCycleConfirm(){
   showSheet('<h2>Yeni dönem başlat</h2><p class="mute">Mevcut dönem arşive taşınır. Açık yollar o dönemde kalır, yeni dönem sıfırdan başlar.</p>' +
     '<div class="two"><button class="btn ghost" data-a="close">Vazgeç</button><button class="btn" data-a="newcycle">Başlat</button></div>');
@@ -622,12 +654,13 @@ function card(p, c){
   const left = Math.max(0, r2(c.rules.target - p.balance));
   return '<div class="card path' + (lost ? " lost" : "") + '">' +
     '<div class="row"><div><b class="pt">Yol ' + p.n + '</b><span class="mute small"> · ' + fmtD(p.date) + '</span>' +
-    (cashed ? '<span class="tag">Tamamen çekildi</span>' : "") + (lost ? '<span class="tag bad">Kaybetti</span>' : "") + '</div>' +
+    (cashed ? '<span class="tag">Tamamen çekildi</span>' : "") + (active && p.pending ? '<span class="tag">Beklemede · oran ' + fmtIn(p.pending.odds) + '</span>' : "") + (lost ? '<span class="tag bad">Kaybetti</span>' : "") + '</div>' +
     '<div class="bal">' + money(p.balance) + '</div></div>' +
+    (active && p.pending ? '<div class="row small"><span class="mute">Kazanırsa</span><b>' + money(r2(p.balance * p.pending.odds)) + '</b></div>' : "") +
     '<div class="road"><i style="left:' + pos + '%"></i></div>' +
     '<div class="row small mute"><span>' + (active ? "Hedefe " + money(left) + " kaldı" : "Hedef " + money(c.rules.target)) + '</span><span>%' + Math.round(pct) + '</span></div>' +
     '<div class="chips"><span class="chip">Yatırılan <b>' + money(p.stake) + '</b></span><span class="chip">Çekilen <b>' + money(p.withdrawn) + '</b></span></div>' +
-    (active && canEdit() ? '<div class="btns"><button class="btn win" data-a="win" data-id="' + p.id + '">Kazandı</button><button class="btn lose" data-a="lose" data-id="' + p.id + '">Kaybetti</button><button class="btn cash" data-a="cash" data-id="' + p.id + '">Çek</button></div>' : "") +
+    (active && canEdit() ? '<div class="btns">' + (p.pending ? '<button class="btn win" data-a="win" data-id="' + p.id + '">Kazandı</button>' : '<button class="btn" data-a="odds" data-id="' + p.id + '">Oran gir</button>') + '<button class="btn lose" data-a="lose" data-id="' + p.id + '">Kaybetti</button><button class="btn cash" data-a="cash" data-id="' + p.id + '">Çek</button></div>' : "") +
     logHtml(p) + '</div>';
 }
 function navBtn(t, label, icon, count){
@@ -829,6 +862,9 @@ document.addEventListener("click", e => {
   else if (a === "delpath") openDelPath(id);
   else if (a === "confirmdel") delPath(id);
   else if (a === "win") openWin(id);
+  else if (a === "odds") openOdds(id);
+  else if (a === "saveodds") saveOdds();
+  else if (a === "clearodds") clearOdds(id);
   else if (a === "lose") lose(id);
   else if (a === "cash") openCash(id);
   else if (a === "cashall") { document.getElementById("wc").value = fmtIn(cashPath.balance); cashPrev(); }
