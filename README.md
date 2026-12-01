@@ -15,7 +15,7 @@ Birkaç ortağın her gün ortak para koyup bir "yol" açtığı, yolların sonu
 - **İkiye böl**: Aktif bir yolun kartındaki düğmeyle yol iki ayrı tutara ayrılır. 2. parçanın tutarı elle girilir, kalanı yolda kalır. 2. parça aynı günün yeni yolu olur ("Yol 5 · 2. parça"), ayrı gün sayılmaz. Yatırılan ve çekilen tutarlar oranla paylaşılır, toplamlar değişmez. **Son işlemi sil** ile geri alınır.
 - Yanlış girişler **Son işlemi sil**, **Yolu sil** ve **Geri al** ile düzeltilir.
 - **WhatsApp özeti**: `4.Gün 877 - 127` biçiminde satırlar, kapanan yollar üstü çizili, altında yatırılan / çekilen / oyunda / net toplamları.
-- Kış süsü: ekranda hafif kar yağar (tıklamayı engellemez, hareketi azalt ayarı açıksa gizlenir).
+- Kış süsü: ekranda hafif kar yağar, üstte yanıp sönen renkli noel ışıkları asılıdır (tıklamayı engellemezler; hareketi azalt ayarı açıksa kar gizlenir, ışıklar sabit kalır).
 - Açık ve koyu tema, çevrimdışı çalışma, telefona eklenebilir (ana ekran).
 
 ## Kullanım

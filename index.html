@@ -121,6 +121,14 @@ body.badge #toast{bottom:calc(156px + env(safe-area-inset-bottom,0px))}
 body.badge .sh{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 
 /* alt sayfa ve bildirim */
+/* noel isiklari: ustte yanip sonen renkli ampuller, tiklamayi engellemez */
+#lights{position:fixed;top:0;left:0;right:0;display:flex;pointer-events:none;z-index:6}
+#lights b{flex:1;position:relative;height:30px}
+#lights b::before{content:"";position:absolute;left:0;right:0;top:-6px;height:14px;border-bottom:2px solid #2e4a35;border-radius:0 0 50% 50%}
+#lights b i{position:absolute;left:50%;top:6px;width:9px;height:13px;margin-left:-4.5px;border-radius:45% 45% 50% 50%;background:var(--c);box-shadow:0 0 8px 2px var(--c);animation:twinkle 2.4s ease-in-out infinite}
+#lights b i::before{content:"";position:absolute;left:2px;top:-4px;width:5px;height:5px;background:#3b3b3b;border-radius:1px}
+@keyframes twinkle{0%,100%{opacity:1}50%{opacity:.35;box-shadow:0 0 3px 0 var(--c)}}
+@media (prefers-reduced-motion: reduce){#lights b i{animation:none}}
 /* kar yagisi: sadece suslu, tiklamayi engellemez */
 #snow{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:5}
 #snow i{position:absolute;top:-12px;border-radius:50%;background:#fff;box-shadow:0 0 3px rgba(90,120,160,.55);opacity:.85;animation:snowfall linear infinite}
@@ -155,6 +163,7 @@ body.badge .sh{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 <body>
 <div class="side l">Hasan Kıroğlu · Rahmi Yurttakalan · Töre Aldemir</div>
 <div class="side r">Hasan Kıroğlu · Rahmi Yurttakalan · Töre Aldemir</div>
+<div id="lights"></div>
 <div id="snow"></div>
 <div id="app"></div>
 <div id="sheet"></div>
@@ -960,6 +969,15 @@ document.getElementById("sheet").addEventListener("click", e => { if (e.target.i
     const f = document.createElement("i"), z = 2 + Math.random() * 4;
     f.style.cssText = "left:" + (Math.random() * 100) + "%;width:" + z + "px;height:" + z + "px;opacity:" + (0.45 + z / 10) + ";animation-duration:" + (9 + Math.random() * 10) + "s;animation-delay:-" + (Math.random() * 18) + "s;--sx:" + (Math.random() * 60 - 30) + "px";
     box.appendChild(f);
+  }
+})();
+(function(){
+  const box = document.getElementById("lights"); if (!box) return;
+  const cols = ["#ff3b30", "#ffd60a", "#34c759", "#0a84ff"], n = Math.max(8, Math.round(innerWidth / 44));
+  for (let i = 0; i < n; i++) {
+    const b = document.createElement("b"), l = document.createElement("i");
+    l.style.cssText = "--c:" + cols[i % 4] + ";animation-delay:-" + ((i * 0.6) % 2.4).toFixed(1) + "s";
+    b.appendChild(l); box.appendChild(b);
   }
 })();
 render();
