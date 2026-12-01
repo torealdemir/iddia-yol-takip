@@ -239,7 +239,7 @@ async function setPassword(){
   } catch(e) { setSp("Bu tarayıcıda şifre ayarlanamadı. Siteyi https adresinden aç."); }
 }
 function removePassword(){ delete S.lock; undo = []; save(); render(); openSettings(); setSp("Şifre kaldırıldı. Düzenleme herkese açık."); }
-const EDITS = new Set(["open","openbox","split","splitok","dellast","delpath","confirmdel","win","lose","cash","cashall","savecash","savewin","undo","settings","savesettings","addpartner","import","cyclebox","newcycle","odds","saveodds","clearodds","cnew","cjoin","cleave","setpw","rmpw"]);
+const EDITS = new Set(["open","openbox","split","splittog","splitok","dellast","delpath","confirmdel","win","lose","cash","cashall","savecash","savewin","undo","settings","savesettings","addpartner","import","cyclebox","newcycle","odds","saveodds","clearodds","cnew","cjoin","cleave","setpw","rmpw"]);
 const activePartners = () => S.partners.filter(x => x.on);
 const dailyStake = () => r2(activePartners().reduce((a, x) => a + x.amt, 0));
 
@@ -578,29 +578,40 @@ function delLast(id){
 }
 
 /* kasa bolme */
-const SPLIT_SKIP = 13; /* 13. yol bolmeye girmez, kendi basina devam eder */
+const SPLIT_SKIP = 13; /* 13. yol varsayilan olarak bolmeye girmez; istenirse elle secilir */
+let splitSel = null; /* secili yol id'leri */
 function splitPlan(){
   const c = cur();
-  const last = c.paths.reduce((m, x) => (!m || x.n > m.n) ? x : m, null);
-  const part = c.paths.filter(p => p.status === "active" && p.n !== SPLIT_SKIP).sort((a, b) => a.n - b.n);
+  const act = c.paths.filter(p => p.status === "active").sort((a, b) => a.n - b.n);
+  if (!splitSel) splitSel = new Set(act.filter(p => p.n !== SPLIT_SKIP).map(p => p.id));
+  const part = act.filter(p => splitSel.has(p.id));
   const k = part.length, cents = Math.round(part.reduce((a, p) => a + p.balance, 0) * 100);
   const base = k ? Math.floor(cents / k) : 0, rem = k ? cents - base * k : 0;
-  return {c, last, part, k, total: cents / 100, base, rem, newBal: i => (base + (i < rem ? 1 : 0)) / 100};
+  return {c, act, part, k, total: cents / 100, base, rem, newBal: i => (base + (i < rem ? 1 : 0)) / 100};
 }
-function openSplit(){
+function openSplit(fresh){
+  if (fresh !== false) splitSel = null;
   const pl = splitPlan();
-  if (pl.k < 2) { toast("Bölmek için Yol 13 dışında en az 2 aktif yol gerekir."); return; }
-  const rows = pl.part.map((p, i) => '<div><span>Yol ' + p.n + '</span><span>' + money(p.balance) + ' → <b>' + money(pl.newBal(i)) + '</b></span></div>').join("");
+  if (pl.act.length < 2) { toast("Bölmek için en az 2 aktif yol gerekir."); return; }
+  const rows = pl.act.map(p => {
+    const i = pl.part.indexOf(p), on = i >= 0;
+    return '<div data-a="splittog" data-id="' + p.id + '" style="cursor:pointer"><span><input type="checkbox"' + (on ? " checked" : "") + ' style="pointer-events:none;margin-right:8px">Yol ' + p.n + '</span><span>' + money(p.balance) + (on ? ' → <b>' + money(pl.newBal(i)) + '</b>' : '') + '</span></div>';
+  }).join("");
   showSheet('<h2>Kasayı böl</h2>' +
-    '<div class="mute small">Aktif yolların hepsi (son açılan dahil) eşit paylaşır. Kapanan yollar ve Yol 13 bölmeye girmez.</div>' +
+    '<div class="mute small">Bölmeye katılacak yolları işaretle; seçilenlerin toplamı eşit paylaşılır. Seçilmeyen yollar olduğu gibi kalır.</div>' +
+    '<div class="log" style="margin-top:10px">' + rows + '</div>' +
     '<div class="stakeline"><span class="mute">' + pl.k + ' yolun toplamı</span><b>' + money(pl.total) + '</b></div>' +
     '<div class="stakeline" style="border-top:0;margin-top:2px;padding-top:0"><span class="mute">Her yola' + (pl.rem ? ' (yaklaşık)' : '') + '</span><b>' + money(pl.base / 100) + '</b></div>' +
-    '<div class="log" style="margin-top:10px">' + rows + '</div>' +
-    '<div class="two" style="margin-top:16px"><button class="btn ghost" data-a="close">Vazgeç</button><button class="btn" data-a="splitok">Kasayı böl</button></div>');
+    '<div class="two" style="margin-top:16px"><button class="btn ghost" data-a="close">Vazgeç</button><button class="btn" data-a="splitok"' + (pl.k < 2 ? ' disabled' : '') + '>Kasayı böl</button></div>');
+}
+function splitToggle(id){
+  splitPlan();
+  if (splitSel.has(id)) splitSel.delete(id); else splitSel.add(id);
+  openSplit(false);
 }
 function doSplit(){
   const pl = splitPlan();
-  if (pl.k < 2) { closeSheet(); toast("Bölmek için Yol 13 dışında en az 2 aktif yol gerekir."); return; }
+  if (pl.k < 2) { toast("Bölmek için en az 2 yol seçmelisin."); return; }
   const sid = String(Date.now()), c = pl.c;
   const val = {};
   pl.part.forEach(p => { for (const j in p.own) val[j] = (val[j] || 0) + p.balance * p.own[j]; });
@@ -858,7 +869,8 @@ document.addEventListener("click", e => {
   else if (a === "rmpw") removePassword();
   else if (a === "open") openPath();
   else if (a === "openbox") openPathSheet();
-  else if (a === "split") openSplit();
+  else if (a === "split") openSplit(true);
+  else if (a === "splittog") splitToggle(id);
   else if (a === "splitok") doSplit();
   else if (a === "dellast") delLast(id);
   else if (a === "delpath") openDelPath(id);
