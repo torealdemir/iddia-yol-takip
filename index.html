@@ -82,6 +82,7 @@ details{margin-top:10px;font-size:13px;color:var(--mute)}
 summary{cursor:pointer;padding:4px 0}
 .log div{display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--line)}
 .empty{text-align:center;color:var(--mute);padding:34px 12px}
+.xm{font-size:.7em}.xm.big{font-size:34px;margin-bottom:6px}
 .fix{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
 .lnk{font:inherit;font-size:13px;font-weight:600;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:7px 12px;cursor:pointer}
 .lnk.bad{color:var(--bad)}
@@ -395,7 +396,7 @@ function openOdds(id){
 }
 function oddsPrev(){
   const o = num(document.getElementById("od1").value), el = document.getElementById("op");
-  if (!(o > 1)) { el.textContent = "Oran 1’den büyük olmalı."; return false; }
+  if (!(o > 0)) { el.textContent = "Oran 0’dan büyük olmalı."; return false; }
   el.innerHTML = "Kazanırsa <b>" + money(r2(oddsPath.balance * o)) + "</b> (" + signed(r2(oddsPath.balance * o - oddsPath.balance)) + ").";
   return true;
 }
@@ -735,7 +736,7 @@ function render(){
   wasEd = ed;
   const act = c.paths.filter(p => p.status === "active");
   const done = c.paths.filter(p => p.status !== "active");
-  let h = '<div class="top"><div><h1>Yol Takip</h1><span id="cs" class="cs off"></span></div><div class="acts"><button class="pill" data-a="wa">WhatsApp</button>' + (ed ? '<button class="pill" data-a="settings">Ayarlar</button>' : '<button class="pill" data-a="unlock">Düzenle</button>') + '</div></div>';
+  let h = '<div class="top"><div><h1>Yol Takip <span class="xm" aria-hidden="true">🦌</span></h1><span id="cs" class="cs off"></span></div><div class="acts"><button class="pill" data-a="wa">WhatsApp</button>' + (ed ? '<button class="pill" data-a="settings">Ayarlar</button>' : '<button class="pill" data-a="unlock">Düzenle</button>') + '</div></div>';
   h += '<div class="sign' + (st.net < 0 ? " neg" : "") + '"><div class="sline"><span>Dönem ' + S.cycles.length + ' · gün ' + dayNo(c) + '/' + c.length + '</span><span>' + nPaths(c) + '/' + c.length + ' yol</span></div>' +
     '<div class="big">' + signed(st.net) + '</div>' +
     '<div class="sline" style="margin-top:4px"><span>Bugün kâr/zarar</span><b>' + signed(todayPL()) + '</b></div>' +
@@ -743,10 +744,10 @@ function render(){
   if (ed && undo.length) h += '<button class="undobar" data-a="undo">Son işlemi geri al</button>';
   if (tab === "aktif") {
     const kasa = r2(act.reduce((a, p) => a + p.balance, 0));
-    h += '<div class="card kasa"><div><span class="mute small">Kasa · ' + act.length + ' aktif yol</span><div class="kv">' + money(kasa) + '</div></div>' + (ed ? '<button class="btn" data-a="split">Kasayı böl</button>' : '') + '</div>';
+    h += '<div class="card kasa"><div><span class="mute small">🦌 Kasa · ' + act.length + ' aktif yol</span><div class="kv">' + money(kasa) + '</div></div>' + (ed ? '<button class="btn" data-a="split">Kasayı böl</button>' : '') + '</div>';
   }
-  if (tab === "aktif") h += act.length ? act.map(p => card(p, c)).join("") : '<div class="empty">Aktif yol yok.' + (ed ? ' Sağ alttaki Yol aç ile bugünün yolunu başlat.' : '') + '</div>';
-  if (tab === "kapanan") h += done.length ? done.slice().reverse().map(p => card(p, c)).join("") : '<div class="empty">Henüz biten yol yok.</div>';
+  if (tab === "aktif") h += act.length ? act.map(p => card(p, c)).join("") : '<div class="empty"><div class="xm big">🎄</div>Aktif yol yok.' + (ed ? ' Sağ alttaki Yol aç ile bugünün yolunu başlat.' : '') + '</div>';
+  if (tab === "kapanan") h += done.length ? done.slice().reverse().map(p => card(p, c)).join("") : '<div class="empty"><div class="xm big">🎁</div>Henüz biten yol yok.</div>';
   if (tab === "ozet") {
     const all = stats(S.cycles);
     const line = (l, v, cl) => '<div class="ln"><span class="mute">' + l + '</span><b class="' + (cl || "") + '">' + v + '</b></div>';
