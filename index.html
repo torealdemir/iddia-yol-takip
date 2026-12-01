@@ -121,6 +121,11 @@ body.badge #toast{bottom:calc(156px + env(safe-area-inset-bottom,0px))}
 body.badge .sh{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 
 /* alt sayfa ve bildirim */
+/* kar yagisi: sadece suslu, tiklamayi engellemez */
+#snow{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:5}
+#snow i{position:absolute;top:-12px;border-radius:50%;background:#fff;box-shadow:0 0 3px rgba(90,120,160,.55);opacity:.85;animation:snowfall linear infinite}
+@keyframes snowfall{0%{transform:translate3d(0,0,0)}50%{transform:translate3d(var(--sx),52vh,0)}100%{transform:translate3d(0,108vh,0)}}
+@media (prefers-reduced-motion: reduce){#snow{display:none}}
 #sheet{position:fixed;inset:0;background:rgba(8,12,17,.55);display:none;align-items:flex-end;justify-content:center;z-index:20}
 #sheet.show{display:flex}
 .sh{position:relative;width:100%;max-width:520px;background:var(--surface);border-radius:26px 26px 0 0;padding:26px 20px calc(20px + env(safe-area-inset-bottom,0px));max-height:90%;overflow:auto;animation:up .2s ease-out}
@@ -150,6 +155,7 @@ body.badge .sh{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 <body>
 <div class="side l">Hasan Kıroğlu · Rahmi Yurttakalan · Töre Aldemir</div>
 <div class="side r">Hasan Kıroğlu · Rahmi Yurttakalan · Töre Aldemir</div>
+<div id="snow"></div>
 <div id="app"></div>
 <div id="sheet"></div>
 <div id="toast"></div>
@@ -195,6 +201,8 @@ migrate();
 let undo = [], tab = "aktif", toastTimer = null, winPath = null, cashPath = null, oddsPath = null;
 
 const cur = () => S.cycles[S.cycles.length - 1];
+const nPaths = c => c.paths.filter(p => !p.child).length; /* ikiye ayrilan yolun 2. parcasi ayri gun sayilmaz */
+const pname = p => "Yol " + p.n + (p.child ? " · 2. parça" : "");
 
 /* duzenleme kilidi: sifre yoksa eskisi gibi acik; sifre varsa 5 dk islemsizlikte kilitlenir */
 const LOCK_MS = 5 * 60 * 1000;
@@ -239,7 +247,7 @@ async function setPassword(){
   } catch(e) { setSp("Bu tarayıcıda şifre ayarlanamadı. Siteyi https adresinden aç."); }
 }
 function removePassword(){ delete S.lock; undo = []; save(); render(); openSettings(); setSp("Şifre kaldırıldı. Düzenleme herkese açık."); }
-const EDITS = new Set(["open","openbox","split","splittog","splitok","dellast","delpath","confirmdel","win","lose","cash","cashall","savecash","savewin","undo","settings","savesettings","addpartner","import","cyclebox","newcycle","odds","saveodds","clearodds","cnew","cjoin","cleave","setpw","rmpw"]);
+const EDITS = new Set(["open","openbox","split","splittog","splitok","part","partok","dellast","delpath","confirmdel","win","lose","cash","cashall","savecash","savewin","undo","settings","savesettings","addpartner","import","cyclebox","newcycle","odds","saveodds","clearodds","cnew","cjoin","cleave","setpw","rmpw"]);
 const activePartners = () => S.partners.filter(x => x.on);
 const dailyStake = () => r2(activePartners().reduce((a, x) => a + x.amt, 0));
 
@@ -298,7 +306,7 @@ function openPath(){
   const d = document.getElementById("od").value || todayStr();
   const act = activePartners();
   if (!act.length) { toast("En az bir aktif ortak gerekli."); return; }
-  if (c.paths.length >= c.length) { toast("Bu dönemin tüm yolları açıldı."); return; }
+  if (nPaths(c) >= c.length) { toast("Bu dönemin tüm yolları açıldı."); return; }
   if (c.paths.some(p => p.date === d)) { toast("Bu tarih için yol zaten açılmış."); return; }
   const n = c.paths.reduce((m, x) => Math.max(m, x.n), 0) + 1, contrib = {};
   act.forEach(x => contrib[x.id] = x.amt);
@@ -506,7 +514,7 @@ function doCopy(){
 }
 function summaryText(){
   const c = cur(), st = stats([c]), all = stats(S.cycles);
-  let t = "Yol Takip - Dönem " + S.cycles.length + " (gün " + dayNo(c) + "/" + c.length + ", " + c.paths.length + " yol)\n";
+  let t = "Yol Takip - Dönem " + S.cycles.length + " (gün " + dayNo(c) + "/" + c.length + ", " + nPaths(c) + " yol)\n";
   t += "Yatırılan: " + money(st.inv) + "\nÇekilen: " + money(st.wd) + "\nOyunda: " + money(st.play) + "\nNet: " + signed(st.net) + "\n\nKişi bazında:\n";
   S.partners.forEach(x => { const q = st.per[x.id]; if (q && q.inv > 0) t += x.name + ": yatırdı " + money(q.inv) + ", çekim payı " + money(q.wd) + ", oyundaki payı " + money(q.play) + ", net " + signed(q.net) + "\n"; });
   if (S.cycles.length > 1) t += "\nTüm dönemler: yatırılan " + money(all.inv) + ", çekilen " + money(all.wd) + ", oyunda " + money(all.play) + ", net " + signed(all.net) + "\n";
@@ -554,7 +562,7 @@ function copyWa(){
 function logHtml(p){
   const rows = p.log.slice().reverse().map(e => {
     if (e.type === "loss") return '<div><span>' + fmtD(e.t) + ' · Kaybetti</span><span>' + money(e.from) + ' → ₺0</span></div>';
-    if (e.type === "split") return '<div><span>' + fmtD(e.t) + ' · Kasa bölündü</span><span>' + money(e.from) + ' → ' + money(e.to) + '</span></div>';
+    if (e.type === "split") return '<div><span>' + fmtD(e.t) + (e.part ? ' · İkiye bölündü' : e.child ? ' · Yoldan ayrıldı' : ' · Kasa bölündü') + '</span><span>' + money(e.from) + ' → ' + money(e.to) + '</span></div>';
     if (e.type === "win") return '<div><span>' + fmtD(e.t) + ' · Kazandı</span><span>' + money(e.from) + ' → ' + money(e.to) + '</span></div>';
     return '<div><span>' + fmtD(e.t) + ' · Çekim</span><span>' + money(e.amount) + '</span></div>';
   }).join("");
@@ -595,7 +603,7 @@ function openSplit(fresh){
   if (pl.act.length < 2) { toast("Bölmek için en az 2 aktif yol gerekir."); return; }
   const rows = pl.act.map(p => {
     const i = pl.part.indexOf(p), on = i >= 0;
-    return '<div data-a="splittog" data-id="' + p.id + '" style="cursor:pointer"><span><input type="checkbox"' + (on ? " checked" : "") + ' style="pointer-events:none;margin-right:8px">Yol ' + p.n + '</span><span>' + money(p.balance) + (on ? ' → <b>' + money(pl.newBal(i)) + '</b>' : '') + '</span></div>';
+    return '<div data-a="splittog" data-id="' + p.id + '" style="cursor:pointer"><span><input type="checkbox"' + (on ? " checked" : "") + ' style="pointer-events:none;margin-right:8px">' + pname(p) + '</span><span>' + money(p.balance) + (on ? ' → <b>' + money(pl.newBal(i)) + '</b>' : '') + '</span></div>';
   }).join("");
   showSheet('<h2>Kasayı böl</h2>' +
     '<div class="mute small">Bölmeye katılacak yolları işaretle; seçilenlerin toplamı eşit paylaşılır. Seçilmeyen yollar olduğu gibi kalır.</div>' +
@@ -626,14 +634,48 @@ function doSplit(){
     });
   }, "Kasa " + pl.k + " yola bölündü: " + money(pl.base / 100) + " civarı.");
 }
+/* tek yolu iki ayri tutara bol: 2. parca ayni gunun yeni yolu olur, yatirilan/cekilen oranla paylasilir */
+function openPart(id){
+  const p = cur().paths.find(x => x.id === id); if (!p || p.status !== "active") return;
+  showSheet('<h2>' + pname(p) + ' ikiye bölünsün</h2>' +
+    '<div class="mute small">Yolun bakiyesi ' + money(p.balance) + '. 2. parçaya ayrılacak tutarı gir; kalanı bu yolda kalır. Yatırılan ve çekilen tutarlar oranla paylaşılır, toplamlar değişmez.</div>' +
+    '<label for="pa">2. parça tutarı (₺)</label><input id="pa" type="text" inputmode="decimal" placeholder="örn. 200">' +
+    '<div class="prev" id="pp"></div>' +
+    '<div class="two" style="margin-top:16px"><button class="btn ghost" data-a="close">Vazgeç</button><button class="btn" data-a="partok" data-id="' + p.id + '">Böl</button></div>');
+  const i = document.getElementById("pa"), pv = document.getElementById("pp");
+  i.addEventListener("input", () => { const a = num(i.value); pv.textContent = a > 0 && a < p.balance ? money(r2(p.balance - a)) + " + " + money(a) : ""; });
+  i.focus();
+}
+function doPart(id){
+  const c = cur(), p = c.paths.find(x => x.id === id); if (!p || p.status !== "active") return;
+  const a = r2(num(document.getElementById("pa").value));
+  if (!(a > 0) || a >= p.balance) { toast("Tutar 0 ile " + money(p.balance) + " arasında olmalı."); return; }
+  const r = a / p.balance, sid = String(Date.now()), kid = Date.now() + 1;
+  const part = o => { const q = {}; for (const j in o) q[j] = r2(o[j] * r); return q; };
+  const kc = part(p.contrib), kw = part(p.wdBy || {}), ks = r2(p.stake * r), kwd = r2(p.withdrawn * r);
+  const sub = (o, k) => { const q = {}; for (const j in o) q[j] = r2(o[j] - (k[j] || 0)); return q; };
+  closeSheet();
+  mutate(() => {
+    c.splits[sid] = {before: [{id: p.id, balance: p.balance, own: {...p.own}, stake: p.stake, contrib: {...p.contrib}, withdrawn: p.withdrawn, wdBy: {...(p.wdBy || {})}}], child: kid};
+    const child = {id: kid, n: p.n, date: p.date, child: true, stake: ks, contrib: kc, own: {...p.own}, wdBy: kw, balance: a, status: "active", withdrawn: kwd,
+      log: [{t: todayStr(), type: "split", child: true, from: a, to: a, sid}]};
+    p.log.push({t: todayStr(), type: "split", part: true, from: p.balance, to: r2(p.balance - a), sid});
+    p.stake = r2(p.stake - ks); p.contrib = sub(p.contrib, kc); p.wdBy = sub(p.wdBy || {}, kw); p.withdrawn = r2(p.withdrawn - kwd);
+    p.balance = r2(p.balance - a);
+    c.paths.splice(c.paths.indexOf(p) + 1, 0, child);
+  }, "Yol " + p.n + " ikiye bölündü: " + money(r2(p.balance)) + " + " + money(a));
+}
 function undoSplit(sid){
   const c = cur(), sp = c.splits && c.splits[sid];
   if (!sp) { toast("Bu bölmenin kaydı bulunamadı."); return; }
   const ps = sp.before.map(b => c.paths.find(x => x.id === b.id));
+  const kid = sp.child ? c.paths.find(x => x.id === sp.child) : null;
+  if (sp.child && !(kid && kid.log.length === 1 && kid.log[0].sid === sid)) { toast("Ayrılan parçaya işlem girilmiş. Önce o işlemleri sil, sonra bölmeyi geri al."); return; }
   const ok = ps.every(q => q && q.log.length && q.log[q.log.length - 1].type === "split" && q.log[q.log.length - 1].sid === sid);
   if (!ok) { toast("Bölmeden sonra işlem girilmiş. Önce o işlemleri sil, sonra bölmeyi geri al."); return; }
   mutate(() => {
-    sp.before.forEach((b, i) => { const q = ps[i]; q.log.pop(); q.balance = b.balance; q.own = {...b.own}; q.status = "active"; });
+    sp.before.forEach((b, i) => { const q = ps[i]; q.log.pop(); q.balance = b.balance; q.own = {...b.own}; q.status = "active"; if (b.contrib) { q.stake = b.stake; q.contrib = {...b.contrib}; q.withdrawn = b.withdrawn; q.wdBy = {...b.wdBy}; } });
+    if (kid) c.paths = c.paths.filter(x => x.id !== kid.id);
     delete c.splits[sid];
   }, "Kasa bölmesi geri alındı (tüm yollar).");
 }
@@ -654,7 +696,7 @@ const ICO = {
 };
 function openPathSheet(){
   const c = cur(), ap = activePartners();
-  showSheet('<h2>Yeni yol aç</h2><div class="mute small">' + c.paths.length + '/' + c.length + ' yol açıldı</div>' +
+  showSheet('<h2>Yeni yol aç</h2><div class="mute small">' + nPaths(c) + '/' + c.length + ' yol açıldı</div>' +
     '<div class="chips">' + ap.map(x => '<span class="chip">' + esc(x.name) + ' <b>' + money(x.amt) + '</b></span>').join("") + '</div>' +
     '<div class="stakeline"><span class="mute">Günlük toplam</span><b>' + money(dailyStake()) + '</b></div>' +
     '<label for="od">Tarih</label><input id="od" type="date" value="' + todayStr() + '">' +
@@ -666,26 +708,26 @@ function card(p, c){
   const lost = p.status === "lost", cashed = p.status === "cashed", active = p.status === "active";
   const left = Math.max(0, r2(c.rules.target - p.balance));
   return '<div class="card path' + (lost ? " lost" : "") + '">' +
-    '<div class="row"><div><b class="pt">Yol ' + p.n + '</b><span class="mute small"> · ' + fmtD(p.date) + '</span>' +
+    '<div class="row"><div><b class="pt">' + pname(p) + '</b><span class="mute small"> · ' + fmtD(p.date) + '</span>' +
     (cashed ? '<span class="tag">Tamamen çekildi</span>' : "") + (active && p.pending ? '<span class="tag">Beklemede · oran ' + fmtIn(p.pending.odds) + '</span>' : "") + (lost ? '<span class="tag bad">Kaybetti</span>' : "") + '</div>' +
     '<div class="bal">' + money(p.balance) + '</div></div>' +
     (active && p.pending ? '<div class="row small"><span class="mute">Kazanırsa</span><b>' + money(r2(p.balance * p.pending.odds)) + '</b></div>' : "") +
     '<div class="road"><i style="left:' + pos + '%"></i></div>' +
     '<div class="row small mute"><span>' + (active ? "Hedefe " + money(left) + " kaldı" : "Hedef " + money(c.rules.target)) + '</span><span>%' + Math.round(pct) + '</span></div>' +
     '<div class="chips"><span class="chip">Yatırılan <b>' + money(p.stake) + '</b></span><span class="chip">Çekilen <b>' + money(p.withdrawn) + '</b></span></div>' +
-    (active && canEdit() ? '<div class="btns">' + (p.pending ? '<button class="btn win" data-a="win" data-id="' + p.id + '">Kazandı</button>' : '<button class="btn" data-a="odds" data-id="' + p.id + '">Oran gir</button>') + '<button class="btn lose" data-a="lose" data-id="' + p.id + '">Kaybetti</button><button class="btn cash" data-a="cash" data-id="' + p.id + '">Çek</button></div>' : "") +
+    (active && canEdit() ? '<div class="btns">' + (p.pending ? '<button class="btn win" data-a="win" data-id="' + p.id + '">Kazandı</button>' : '<button class="btn" data-a="odds" data-id="' + p.id + '">Oran gir</button>') + '<button class="btn lose" data-a="lose" data-id="' + p.id + '">Kaybetti</button><button class="btn cash" data-a="cash" data-id="' + p.id + '">Çek</button><button class="btn ghost" data-a="part" data-id="' + p.id + '">İkiye böl</button></div>' : "") +
     logHtml(p) + '</div>';
 }
 function navBtn(t, label, icon, count){
   return '<button data-a="tab" data-t="' + t + '" class="' + (tab === t ? "on" : "") + '">' + icon + '<span>' + label + (count != null ? " " + count : "") + '</span></button>';
 }
 function render(){
-  const c = cur(), st = stats([c]), full = c.paths.length >= c.length, ed = canEdit();
+  const c = cur(), st = stats([c]), full = nPaths(c) >= c.length, ed = canEdit();
   wasEd = ed;
   const act = c.paths.filter(p => p.status === "active");
   const done = c.paths.filter(p => p.status !== "active");
   let h = '<div class="top"><div><h1>Yol Takip</h1><span id="cs" class="cs off"></span></div><div class="acts"><button class="pill" data-a="wa">WhatsApp</button>' + (ed ? '<button class="pill" data-a="settings">Ayarlar</button>' : '<button class="pill" data-a="unlock">Düzenle</button>') + '</div></div>';
-  h += '<div class="sign' + (st.net < 0 ? " neg" : "") + '"><div class="sline"><span>Dönem ' + S.cycles.length + ' · gün ' + dayNo(c) + '/' + c.length + '</span><span>' + c.paths.length + '/' + c.length + ' yol</span></div>' +
+  h += '<div class="sign' + (st.net < 0 ? " neg" : "") + '"><div class="sline"><span>Dönem ' + S.cycles.length + ' · gün ' + dayNo(c) + '/' + c.length + '</span><span>' + nPaths(c) + '/' + c.length + ' yol</span></div>' +
     '<div class="big">' + signed(st.net) + '</div>' +
     '<div class="sline" style="margin-top:4px"><span>Bugün kâr/zarar</span><b>' + signed(todayPL()) + '</b></div>' +
     '<div class="stats"><div><span>Yatırılan</span><b>' + money(st.inv) + '</b></div><div><span>Çekilen</span><b>' + money(st.wd) + '</b></div><div><span>Oyunda</span><b>' + money(st.play) + '</b></div></div></div>';
@@ -716,7 +758,7 @@ function render(){
     h += '<button class="btn" style="width:100%;margin-bottom:8px" data-a="wa">WhatsApp özeti</button><button class="btn ghost" style="width:100%;margin-bottom:12px" data-a="copysum">Kişi bazında özeti kopyala</button>';
     h += '<div class="card"><b>Dönemler</b><div style="margin-top:4px">' + S.cycles.slice().reverse().map(cc => {
       const i = S.cycles.indexOf(cc) + 1, s = stats([cc]);
-      return '<div class="pr"><div class="grow"><b>Dönem ' + i + (cc === c ? " (şu an)" : "") + '</b><div class="small mute">' + fmtD(cc.start) + ' · ' + cc.paths.length + '/' + cc.length + ' yol · Yatırılan ' + money(s.inv) + ' · Çekilen ' + money(s.wd) + '</div></div>' +
+      return '<div class="pr"><div class="grow"><b>Dönem ' + i + (cc === c ? " (şu an)" : "") + '</b><div class="small mute">' + fmtD(cc.start) + ' · ' + nPaths(cc) + '/' + cc.length + ' yol · Yatırılan ' + money(s.inv) + ' · Çekilen ' + money(s.wd) + '</div></div>' +
         '<b class="' + (s.net >= 0 ? "pos" : "neg") + '">' + signed(s.net) + '</b></div>';
     }).join("") + '</div></div>';
     if (ed) h += '<button class="btn ghost" style="width:100%" data-a="cyclebox">Yeni dönem başlat</button>';
@@ -872,6 +914,8 @@ document.addEventListener("click", e => {
   else if (a === "split") openSplit(true);
   else if (a === "splittog") splitToggle(id);
   else if (a === "splitok") doSplit();
+  else if (a === "part") openPart(id);
+  else if (a === "partok") doPart(id);
   else if (a === "dellast") delLast(id);
   else if (a === "delpath") openDelPath(id);
   else if (a === "confirmdel") delPath(id);
@@ -910,6 +954,14 @@ const syncBadge = () => document.body.classList.toggle("badge", !!(document.getE
 new MutationObserver(syncBadge).observe(document.body, {childList: true}); syncBadge();
 setInterval(() => { if (canEdit() !== wasEd) render(); }, 10000);
 document.getElementById("sheet").addEventListener("click", e => { if (e.target.id === "sheet") closeSheet(); });
+(function(){
+  const box = document.getElementById("snow"); if (!box) return;
+  for (let i = 0; i < 40; i++) {
+    const f = document.createElement("i"), z = 2 + Math.random() * 4;
+    f.style.cssText = "left:" + (Math.random() * 100) + "%;width:" + z + "px;height:" + z + "px;opacity:" + (0.45 + z / 10) + ";animation-duration:" + (9 + Math.random() * 10) + "s;animation-delay:-" + (Math.random() * 18) + "s;--sx:" + (Math.random() * 60 - 30) + "px";
+    box.appendChild(f);
+  }
+})();
 render();
 cloudInit();
 </script>
