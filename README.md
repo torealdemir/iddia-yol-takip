@@ -10,6 +10,7 @@ Birkaç ortağın her gün ortak para koyup bir "yol" açtığı, yolların sonu
   - **Kaybetti**: yol kapanır, bakiye 0 olur.
   - **Çek**: istenen tutar çekilir.
 - **Oran gir**: Maç oynanınca yolun oranı girilir (1'in altı da girilebilir), yol **Beklemede** olur ve kartta "Kazanırsa" tutarı görünür. Sonuç belli olunca **Kazandı** (oran hazır gelir, çekim girilebilir) ya da **Kaybetti** denir. Bekleme ayrıca kaldırılabilir.
+- **Sistem**: Sistem kuponu oynanınca yolun kartındaki **Sistem** düğmesi yolu "Sistem oynandı" durumuna alır. Sonuç belli olunca **Tutar gir** ile yeni bakiye (ve istenirse çekim) elle girilir; hiçbir maç tutmadıysa **Hepsi yattı** denir. Yeni bakiye eskisinden düşük de olabilir (kısmi iade). Durum **Sistemi kaldır** ile geri alınır.
 - Bir dönem 30 gündür (31 yapılabilir). Bakiye 500 TL'ye ulaşınca 50 TL oyunda bırakılıp kalanı çekmek önerilir. Tutar değiştirilebilir.
 - **Kasayı böl**: Bölmeye katılacak aktif yollar işaretlenir (varsayılan: 13. yol hariç hepsi; 13. yol da istenirse seçilebilir) ve seçilenlerin toplam bakiyesi eşit paylara bölünür. Kuruş farkı ilk yollara gider. Önizleme çıkar, elle tetiklenir ve geri alınabilir.
 - **İkiye böl**: Aktif bir yolun kartındaki düğmeyle yol iki ayrı tutara ayrılır. 2. parçanın tutarı elle girilir, kalanı yolda kalır. 2. parça aynı günün yeni yolu olur ("Yol 5 · 2. parça"), ayrı gün sayılmaz. Yatırılan ve çekilen tutarlar oranla paylaşılır, toplamlar değişmez. **Son işlemi sil** ile geri alınır.
