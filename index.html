@@ -144,6 +144,10 @@ body.badge .sh{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 #snow i{position:absolute;top:-12px;border-radius:50%;background:#fff;box-shadow:0 0 3px rgba(90,120,160,.55);opacity:.85;animation:snowfall linear infinite}
 @keyframes snowfall{0%{transform:translate3d(0,0,0)}50%{transform:translate3d(var(--sx),52vh,0)}100%{transform:translate3d(0,108vh,0)}}
 @media (prefers-reduced-motion: reduce){#snow{display:none}}
+#confetti{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:50}
+#confetti i{position:absolute;width:8px;height:12px;border-radius:2px;opacity:0;animation:cfly var(--d) cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes cfly{0%{opacity:1;transform:translate(0,0) rotate(0)}70%{opacity:1}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(var(--r))}}
+@media (prefers-reduced-motion: reduce){#confetti{display:none}}
 #sheet{position:fixed;inset:0;background:rgba(8,12,17,.55);display:none;align-items:flex-end;justify-content:center;z-index:20}
 #sheet.show{display:flex}
 .sh{position:relative;width:100%;max-width:520px;background:var(--surface);border-radius:26px 26px 0 0;padding:26px 20px calc(20px + env(safe-area-inset-bottom,0px));max-height:90%;overflow:auto;animation:up .2s ease-out}
@@ -174,7 +178,7 @@ body.badge .sh{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 <div class="side l">Hasan Kıroğlu · Rahmi Yurttakalan · Töre Aldemir</div>
 <div class="side r">Hasan Kıroğlu · Rahmi Yurttakalan · Töre Aldemir</div>
 <div id="lights"></div>
-<div id="snow"></div>
+<div id="snow"></div><div id="confetti"></div>
 <div id="app"></div>
 <div id="sheet"></div>
 <div id="toast"></div>
@@ -387,7 +391,24 @@ function saveWin(){
     p.balance = nb;
     if (w > 0) { applyWithdraw(p, w); msg = "Yol " + p.n + ": " + money(w) + " çekildi, " + money(p.balance) + " oyunda."; }
   });
-  closeSheet(); toast(msg, true);
+  closeSheet(); toast(msg, true); confetti();
+}
+function confetti(){
+  const box = document.getElementById("confetti"); if (!box) return;
+  const cols = ["#f6bd00","#e8473b","#2fbf7f","#3a86ff","#a259ff","#ff7ab6"];
+  const W = innerWidth, H = innerHeight;
+  [[.2,.55],[.8,.55],[.5,.4]].forEach((o, k) => setTimeout(() => {
+    for (let i = 0; i < 40; i++) {
+      const c = document.createElement("i"), a = Math.random() * Math.PI * 2, d = 90 + Math.random() * 190;
+      c.style.left = o[0] * W + "px"; c.style.top = o[1] * H + "px";
+      c.style.background = cols[i % cols.length];
+      c.style.setProperty("--x", Math.cos(a) * d + "px");
+      c.style.setProperty("--y", Math.sin(a) * d - 40 + 180 + "px");
+      c.style.setProperty("--r", (Math.random() * 900 - 450) + "deg");
+      c.style.setProperty("--d", (1.1 + Math.random() * .7) + "s");
+      box.appendChild(c); setTimeout(() => c.remove(), 2000);
+    }
+  }, k * 280));
 }
 
 /* oran girisi: mac oynaninca oran girilir, yol beklemeye gecer; sonra Kazandi / Kaybetti */
