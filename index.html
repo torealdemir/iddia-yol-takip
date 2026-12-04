@@ -750,7 +750,7 @@ function render(){
   wasEd = ed;
   const act = c.paths.filter(p => p.status === "active");
   const done = c.paths.filter(p => p.status !== "active");
-  let h = '<div class="top"><div><h1>Yol Takip <span class="xm" aria-hidden="true">🦌</span></h1><span id="cs" class="cs off"></span></div><div class="acts"><button class="pill" data-a="wa">WhatsApp</button>' + (ed ? '<button class="pill" data-a="settings">Ayarlar</button>' : '<button class="pill" data-a="unlock">Düzenle</button>') + '</div></div>';
+  let h = '<div class="top"><div><h1>Yol Takip <span class="xm" aria-hidden="true">🦌</span></h1><span id="cs" class="cs off"></span></div><div class="acts"><button class="pill" data-a="theme" aria-label="Tema" title="Tema: Otomatik / Koyu / Açık">' + themeIcon() + '</button><button class="pill" data-a="wa">WhatsApp</button>' + (ed ? '<button class="pill" data-a="settings">Ayarlar</button>' : '<button class="pill" data-a="unlock">Düzenle</button>') + '</div></div>';
   h += '<div class="sign' + (st.net < 0 ? " neg" : "") + '"><div class="sline"><span>Dönem ' + S.cycles.length + ' · gün ' + dayNo(c) + '/' + c.length + '</span><span>' + nPaths(c) + '/' + c.length + ' yol</span></div>' +
     '<div class="big">' + signed(st.net) + '</div>' +
     '<div class="sline" style="margin-top:4px"><span>Bugün kâr/zarar</span><b>' + signed(todayPL()) + '</b></div>' +
@@ -797,6 +797,12 @@ function render(){
 /* bulut esitleme (Firebase Realtime Database, REST + SSE) */
 const DB = "https://yoltakip-75284-default-rtdb.europe-west1.firebasedatabase.app";
 const CK = "yol-takip-cloud", DK = "yol-takip-dirty", IK = "yol-takip-dev";
+const TK = "yol_tema";
+function getTheme(){ try { return localStorage.getItem(TK) || "auto"; } catch(e) { return "auto"; } }
+function setTheme(t){ try { localStorage.setItem(TK, t); } catch(e) {} applyTheme(); }
+function applyTheme(){ const t = getTheme(), r = document.documentElement; if (t === "auto") r.removeAttribute("data-theme"); else r.setAttribute("data-theme", t); }
+function themeIcon(){ return {auto:"🌓", dark:"🌙", light:"☀️"}[getTheme()]; }
+applyTheme();
 let cloud = null; try { cloud = JSON.parse(localStorage.getItem(CK)); } catch(e) {}
 if (!cloud || !/^[a-z0-9]{8,40}$/.test(cloud.code || "")) cloud = null;
 let devId = ""; try { devId = localStorage.getItem(IK) || ""; } catch(e) {}
@@ -928,7 +934,8 @@ document.addEventListener("click", e => {
   const b = e.target.closest("[data-a]"); if (!b) return;
   const a = b.dataset.a, id = Number(b.dataset.id);
   if (EDITS.has(a)) { if (!canEdit()) { openUnlock(); return; } touchEdit(); }
-  if (a === "unlock") { if (hasLock() && !canEdit()) openUnlock(); }
+  if (a === "theme") { const n = {auto:"dark", dark:"light", light:"auto"}[getTheme()]; setTheme(n); render(); }
+  else if (a === "unlock") { if (hasLock() && !canEdit()) openUnlock(); }
   else if (a === "doun") doUnlock();
   else if (a === "lockn") lockNow();
   else if (a === "setpw") setPassword();
