@@ -223,7 +223,11 @@ if (!S || !S.cycles || !S.cycles.length) S = fresh();
 migrate();
 let undo = [], tab = "aktif", toastTimer = null, winPath = null, cashPath = null, oddsPath = null;
 
-const cur = () => S.cycles[S.cycles.length - 1];
+let viewIdx = null; /* null = güncel dönem; sayı = geçmiş dönemi düzenle */
+const curIdx = () => (viewIdx != null && S.cycles[viewIdx]) ? viewIdx : S.cycles.length - 1;
+const cur = () => S.cycles[curIdx()];
+const curNo = () => curIdx() + 1;
+const isOld = () => curIdx() !== S.cycles.length - 1;
 const nPaths = c => c.paths.filter(p => !p.child).length; /* ikiye ayrilan yolun 2. parcasi ayri gun sayilmaz */
 const pname = p => "Yol " + p.n + (p.child ? " · 2. parça" : "");
 
@@ -474,7 +478,7 @@ function saveCash(){
 }
 
 function startCycle(){
-  mutate(() => { S.cycles.push(newCycle(S.rules)); }, "Yeni dönem başladı.");
+  mutate(() => { S.cycles.push(newCycle(S.rules)); viewIdx = null; }, "Yeni dönem başladı.");
   tab = "aktif"; closeSheet(); render();
 }
 
@@ -539,7 +543,7 @@ function saveSettings(){
   mutate(() => {
     S.partners = ps;
     S.rules = {length: Math.round(v[0]), target: v[1], keep: v[2]};
-    const c = cur(); c.rules = {...S.rules}; c.length = S.rules.length;
+    const c = S.cycles[S.cycles.length - 1]; c.rules = {...S.rules}; c.length = S.rules.length;
   });
   closeSheet(); toast("Ayarlar kaydedildi.");
 }
@@ -559,7 +563,7 @@ function doCopy(){
 }
 function summaryText(){
   const c = cur(), st = stats([c]), all = stats(S.cycles);
-  let t = "Yol Takip - Dönem " + S.cycles.length + " (gün " + dayNo(c) + "/" + c.length + ", " + nPaths(c) + " yol)\n";
+  let t = "Yol Takip - Dönem " + curNo() + " (gün " + dayNo(c) + "/" + c.length + ", " + nPaths(c) + " yol)\n";
   t += "Yatırılan: " + money(st.inv) + "\nÇekilen: " + money(st.wd) + "\nOyunda: " + money(st.play) + "\nNet: " + signed(st.net) + "\n\nKişi bazında:\n";
   S.partners.forEach(x => { const q = st.per[x.id]; if (q && q.inv > 0) t += x.name + ": yatırdı " + money(q.inv) + ", çekim payı " + money(q.wd) + ", oyundaki payı " + money(q.play) + ", net " + signed(q.net) + "\n"; });
   if (S.cycles.length > 1) t += "\nTüm dönemler: yatırılan " + money(all.inv) + ", çekilen " + money(all.wd) + ", oyunda " + money(all.play) + ", net " + signed(all.net) + "\n";
@@ -767,15 +771,16 @@ function navBtn(t, label, icon, count){
   return '<button data-a="tab" data-t="' + t + '" class="' + (tab === t ? "on" : "") + '">' + icon + '<span>' + label + (count != null ? " " + count : "") + '</span></button>';
 }
 function render(){
-  const c = cur(), st = stats([c]), full = nPaths(c) >= c.length, ed = canEdit();
+  const c = cur(), st = stats([c]), full = nPaths(c) >= c.length || isOld(), ed = canEdit();
   wasEd = ed;
   const act = c.paths.filter(p => p.status === "active");
   const done = c.paths.filter(p => p.status !== "active");
   let h = '<div class="top"><div><h1>Yol Takip <span class="xm" aria-hidden="true">🦌</span></h1><span id="cs" class="cs off"></span></div><div class="acts"><button class="pill" data-a="theme" aria-label="Tema" title="Tema: Otomatik / Koyu / Açık">' + themeIcon() + '</button><button class="pill" data-a="wa">WhatsApp</button>' + (ed ? '<button class="pill" data-a="settings">Ayarlar</button>' : '<button class="pill" data-a="unlock">Düzenle</button>') + '</div></div>';
-  h += '<div class="sign' + (st.net < 0 ? " neg" : "") + '"><div class="sline"><span>Dönem ' + S.cycles.length + ' · gün ' + dayNo(c) + '/' + c.length + '</span><span>' + nPaths(c) + '/' + c.length + ' yol</span></div>' +
+  h += '<div class="sign' + (st.net < 0 ? " neg" : "") + '"><div class="sline"><span>Dönem ' + curNo() + ' · gün ' + dayNo(c) + '/' + c.length + '</span><span>' + nPaths(c) + '/' + c.length + ' yol</span></div>' +
     '<div class="big">' + signed(st.net) + '</div>' +
     '<div class="sline" style="margin-top:4px"><span>Bugün kâr/zarar</span><b>' + signed(todayPL()) + '</b></div>' +
     '<div class="stats"><div><span>Yatırılan</span><b>' + money(st.inv) + '</b></div><div><span>Çekilen</span><b>' + money(st.wd) + '</b></div><div><span>Oyunda</span><b>' + money(st.play) + '</b></div></div></div>';
+  if (isOld()) h += '<div class="card" style="border-color:var(--amb);background:var(--ambb)"><b>Geçmiş dönemi görüntülüyorsun (Dönem ' + curNo() + ')</b><div class="small mute" style="margin:4px 0 10px">Buradaki yolların sonucunu düzeltebilirsin. Değişiklikler toplam kasaya yansır.</div><button class="btn" style="width:100%" data-a="viewcycle" data-i="">Güncel döneme dön</button></div>';
   if (ed && undo.length) h += '<button class="undobar" data-a="undo">Son işlemi geri al</button>';
   if (tab === "aktif") {
     const kasa = r2(act.reduce((a, p) => a + p.balance, 0));
@@ -786,7 +791,7 @@ function render(){
   if (tab === "ozet") {
     const all = stats(S.cycles);
     const line = (l, v, cl) => '<div class="ln"><span class="mute">' + l + '</span><b class="' + (cl || "") + '">' + v + '</b></div>';
-    h += '<div class="card"><b>Dönem ' + S.cycles.length + ' özeti</b><div style="margin-top:6px">' +
+    h += '<div class="card"><b>Dönem ' + curNo() + ' özeti</b><div style="margin-top:6px">' +
       line("Yatırılan", money(st.inv)) + line("Çekilen", money(st.wd)) + line("Oyunda", money(st.play)) + line("Net", signed(st.net), st.net >= 0 ? "pos" : "neg") + '</div></div>';
     h += '<div class="card"><b>Kişi bazında</b><div style="margin-top:4px">' + S.partners.filter(x => st.per[x.id] && st.per[x.id].inv > 0).map(x => {
       const q = st.per[x.id];
@@ -803,8 +808,8 @@ function render(){
     h += '<button class="btn" style="width:100%;margin-bottom:8px" data-a="wa">WhatsApp özeti</button><button class="btn ghost" style="width:100%;margin-bottom:12px" data-a="copysum">Kişi bazında özeti kopyala</button>';
     h += '<div class="card"><b>Dönemler</b><div style="margin-top:4px">' + S.cycles.slice().reverse().map(cc => {
       const i = S.cycles.indexOf(cc) + 1, s = stats([cc]);
-      return '<div class="pr"><div class="grow"><b>Dönem ' + i + (cc === c ? " (şu an)" : "") + '</b><div class="small mute">' + fmtD(cc.start) + ' · ' + nPaths(cc) + '/' + cc.length + ' yol · Yatırılan ' + money(s.inv) + ' · Çekilen ' + money(s.wd) + '</div></div>' +
-        '<b class="' + (s.net >= 0 ? "pos" : "neg") + '">' + signed(s.net) + '</b></div>';
+      return '<div class="pr"><div class="grow"><b>Dönem ' + i + (i === S.cycles.length ? " (güncel)" : "") + (cc === c ? " · açık" : "") + '</b><div class="small mute">' + fmtD(cc.start) + ' · ' + nPaths(cc) + '/' + cc.length + ' yol · Yatırılan ' + money(s.inv) + ' · Çekilen ' + money(s.wd) + '</div></div>' +
+        '<div style="text-align:right"><b class="' + (s.net >= 0 ? "pos" : "neg") + '">' + signed(s.net) + '</b>' + (cc !== c ? '<div><button class="lnk" style="margin-top:6px" data-a="viewcycle" data-i="' + (i - 1) + '">' + (i === S.cycles.length ? "Aç" : "Düzenle") + '</button></div>' : "") + '</div></div>';
     }).join("") + '</div></div>';
     if (ed) h += '<button class="btn ghost" style="width:100%" data-a="cyclebox">Yeni dönem başlat</button>';
     if (ed && hasLock()) h += '<button class="btn" style="width:100%;margin-top:8px" data-a="lockn">Şimdi kilitle</button>';
@@ -981,6 +986,7 @@ document.addEventListener("click", e => {
   else if (a === "cashall") { document.getElementById("wc").value = fmtIn(cashPath.balance); cashPrev(); }
   else if (a === "savecash") saveCash();
   else if (a === "undo") doUndo();
+  else if (a === "viewcycle") { viewIdx = b.dataset.i === "" ? null : +b.dataset.i; if (viewIdx === S.cycles.length - 1) viewIdx = null; tab = "aktif"; splitSel = null; render(); window.scrollTo(0, 0); }
   else if (a === "tab") { tab = b.dataset.t; render(); }
   else if (a === "close") closeSheet();
   else if (a === "savewin") saveWin();
